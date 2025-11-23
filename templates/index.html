@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Управление пользователями</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+
+        h1, h2 {
+            color: #333333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #dddddd;
+            padding: 8px 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f0f0f0;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+
+        .form-row {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: inline-block;
+            width: 120px;
+        }
+
+        input {
+            padding: 5px 8px;
+            width: 220px;
+        }
+
+        button {
+            padding: 6px 12px;
+            background-color: #007bff;
+            color: #ffffff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .message {
+            margin-top: 10px;
+            font-size: 0.95rem;
+        }
+
+        .message.error {
+            color: #b00020;
+        }
+
+        .message.success {
+            color: #008000;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Управление пользователями (REST API)</h1>
+
+    <h2>Создание нового пользователя</h2>
+    <form id="userForm">
+        <div class="form-row">
+            <label for="first_name">Имя:</label>
+            <input type="text" id="first_name" name="first_name" required>
+        </div>
+        <div class="form-row">
+            <label for="last_name">Фамилия:</label>
+            <input type="text" id="last_name" name="last_name" required>
+        </div>
+        <div class="form-row">
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" required>
+        </div>
+        <div class="form-row">
+            <label for="role">Роль:</label>
+            <input type="text" id="role" name="role" value="user" required>
+        </div>
+        <button type="submit">Создать пользователя</button>
+    </form>
+    <div id="formMessage" class="message"></div>
+
+    <h2>Список пользователей</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Имя</th>
+            <th>Фамилия</th>
+            <th>Email</th>
+            <th>Роль</th>
+            <th>Дата создания</th>
+        </tr>
+        </thead>
+        <tbody id="usersTableBody">
+        <!-- Строки с пользователями будут подставлены скриптом -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+    async function loadUsers() {
+        try {
+            const response = await fetch('/api/users');
+            const users = await response.json();
+
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+
+            users.forEach(user => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.id}</td>
+                    <td>${user.first_name}</td>
+                    <td>${user.last_name}</td>
+                    <td>${user.email}</td>
+                    <td>${user.role}</td>
+                    <td>${new Date(user.created_at).toLocaleString('ru-RU')}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (e) {
+            console.error('Ошибка при загрузке пользователей', e);
+        }
+    }
+
+    async function createUser(event) {
+        event.preventDefault();
+
+        const formMessage = document.getElementById('formMessage');
+        formMessage.textContent = '';
+        formMessage.className = 'message';
+
+        const data = {
+            first_name: document.getElementById('first_name').value,
+            last_name: document.getElementById('last_name').value,
+            email: document.getElementById('email').value,
+            role: document.getElementById('role').value
+        };
+
+        try {
+            const response = await fetch('/api/users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (response.status === 201) {
+                formMessage.textContent = 'Пользователь успешно создан.';
+                formMessage.classList.add('success');
+                document.getElementById('userForm').reset();
+                document.getElementById('role').value = 'user';
+                await loadUsers();
+            } else if (response.status === 400) {
+                const errorData = await response.json();
+                formMessage.textContent = 'Ошибка при создании пользователя: ' + JSON.stringify(errorData);
+                formMessage.classList.add('error');
+            } else {
+                formMessage.textContent = 'Неизвестная ошибка сервера.';
+                formMessage.classList.add('error');
+            }
+        } catch (e) {
+            formMessage.textContent = 'Ошибка при отправке запроса.';
+            formMessage.classList.add('error');
+            console.error('Ошибка при создании пользователя', e);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadUsers();
+        const form = document.getElementById('userForm');
+        form.addEventListener('submit', createUser);
+    });
+</script>
+</body>
+</html>
